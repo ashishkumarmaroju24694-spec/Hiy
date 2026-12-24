@@ -1,587 +1,553 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Mystic Island 3D</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Titan Speakerman — Interactive Vector Headbop</title>
+  <style>
+    :root {
+      --bg: #0c090a;
+      --panel: rgba(24, 14, 16, 0.86);
+      --border: rgba(255, 65, 65, 0.28);
+      --accent: #ff2a3c;
+      --accent-glow: rgba(255, 42, 60, 0.45);
+      --text: #f5ecec;
+      --muted: #a68f93;
+    }
 
-<style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  -webkit-tap-highlight-color: transparent;
-}
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-body {
-  overflow: hidden;
-  font-family: Arial, sans-serif;
-  background: #061b30;
-  color: white;
-  touch-action: none;
-}
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(160, 16, 28, 0.22), transparent 58%),
+        linear-gradient(180deg, #140b0d 0%, #090607 100%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 18px;
+      overflow-x: hidden;
+    }
 
-canvas {
-  display: block;
-}
+    .header {
+      text-align: center;
+      max-width: 680px;
+    }
 
-#hud {
-  position: absolute;
-  top: 15px;
-  left: 15px;
-  z-index: 5;
-  background: rgba(0,20,35,.75);
-  border: 1px solid #31d9ff;
-  border-radius: 12px;
-  padding: 12px 18px;
-}
+    .header h1 {
+      font-size: clamp(1.25rem, 2.8vw, 1.9rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 800;
+      text-shadow: 0 0 22px var(--accent-glow);
+    }
 
-#hud h2 {
-  color: #52eaff;
-  font-size: 19px;
-}
+    .header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
 
-#score {
-  margin-top: 8px;
-  font-size: 15px;
-}
+    .stage-wrap {
+      position: relative;
+      width: min(92vw, 680px);
+      aspect-ratio: 4 / 4.2;
+      border-radius: 20px;
+      background:
+        radial-gradient(circle at 50% 62%, rgba(255, 35, 50, 0.14), transparent 60%),
+        linear-gradient(180deg, #25191b 0%, #160e10 55%, #0e0809 100%);
+      border: 1px solid var(--border);
+      box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.65),
+        inset 0 0 40px rgba(255, 42, 60, 0.08);
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-#message {
-  position: absolute;
-  top: 35%;
-  left: 50%;
-  transform: translate(-50%,-50%);
-  width: 85%;
-  text-align: center;
-  font-size: 24px;
-  font-weight: bold;
-  color: #fff;
-  text-shadow: 0 0 15px cyan;
-  pointer-events: none;
-}
+    .stage-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
+    }
 
-#controls {
-  position: absolute;
-  bottom: 20px;
-  left: 20px;
-  display: grid;
-  grid-template-columns: 55px 55px 55px;
-  grid-template-rows: 55px 55px 55px;
-  gap: 5px;
-  z-index: 10;
-}
+    svg#scene {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
 
-.control {
-  background: rgba(0,40,65,.75);
-  border: 2px solid #39dfff;
-  border-radius: 14px;
-  color: white;
-  font-size: 25px;
-  font-weight: bold;
-  touch-action: none;
-}
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+    }
 
-.control:active {
-  background: #00aaca;
-}
+    .controls {
+      width: min(92vw, 680px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 14px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
 
-#up { grid-column: 2; grid-row: 1; }
-#left { grid-column: 1; grid-row: 2; }
-#down { grid-column: 2; grid-row: 2; }
-#right { grid-column: 3; grid-row: 2; }
+    button {
+      appearance: none;
+      border: 1px solid rgba(255, 70, 85, 0.45);
+      background: rgba(255, 42, 60, 0.16);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
 
-#jump {
-  position: absolute;
-  bottom: 35px;
-  right: 25px;
-  width: 85px;
-  height: 85px;
-  border-radius: 50%;
-  background: rgba(0,170,220,.8);
-  border: 3px solid #a4f5ff;
-  color: white;
-  font-size: 17px;
-  font-weight: bold;
-  z-index: 10;
-}
+    button:hover {
+      background: rgba(255, 42, 60, 0.28);
+      box-shadow: 0 0 16px rgba(255, 42, 60, 0.28);
+    }
 
-#restart {
-  display: none;
-  position: absolute;
-  top: 58%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 15px 30px;
-  background: #00b9e8;
-  border: none;
-  border-radius: 12px;
-  color: white;
-  font-size: 18px;
-  z-index: 20;
-}
+    button:active { transform: scale(0.96); }
 
-#loading {
-  position: absolute;
-  inset: 0;
-  background: #061b30;
-  display: grid;
-  place-items: center;
-  z-index: 30;
-  font-size: 22px;
-  color: #50eaff;
-}
-</style>
+    button.active {
+      background: var(--accent);
+      border-color: #ff6b77;
+      color: #fff;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .slider-group strong {
+      color: var(--text);
+      min-width: 58px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 120px;
+      cursor: pointer;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
 </head>
-
 <body>
-
-<div id="loading">Loading Mystic Island...</div>
-
-<div id="hud">
-  <h2>🌴 MYSTIC ISLAND</h2>
-  <div id="score">💎 Crystals: 0 / 6</div>
-</div>
-
-<div id="message">Find all 6 crystals!</div>
-
-<div id="controls">
-  <button class="control" id="up">▲</button>
-  <button class="control" id="left">◀</button>
-  <button class="control" id="down">▼</button>
-  <button class="control" id="right">▶</button>
-</div>
-
-<button id="jump">JUMP</button>
-<button id="restart">PLAY AGAIN</button>
-
-<script type="module">
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-// SCENE
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x70c9ed);
-scene.fog = new THREE.Fog(0x70c9ed, 35, 100);
-
-const camera = new THREE.PerspectiveCamera(
-  65, window.innerWidth / window.innerHeight, .1, 200
-);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true
-});
-
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
-
-// LIGHTING
-scene.add(new THREE.HemisphereLight(0xbceeff, 0x52632b, 2));
-
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.position.set(15, 25, 10);
-sun.castShadow = true;
-scene.add(sun);
-
-// WATER
-const water = new THREE.Mesh(
-  new THREE.PlaneGeometry(200, 200),
-  new THREE.MeshStandardMaterial({
-    color: 0x087da9,
-    roughness: .3,
-    metalness: .25
-  })
-);
-water.rotation.x = -Math.PI / 2;
-water.position.y = -1;
-scene.add(water);
-
-// ISLAND
-const island = new THREE.Mesh(
-  new THREE.CylinderGeometry(19, 16, 3, 9, 1),
-  new THREE.MeshStandardMaterial({
-    color: 0x65a943,
-    flatShading: true
-  })
-);
-island.position.y = -.2;
-island.receiveShadow = true;
-island.castShadow = true;
-scene.add(island);
-
-// BEACH
-const beach = new THREE.Mesh(
-  new THREE.CylinderGeometry(19.2, 16.2, .6, 9),
-  new THREE.MeshStandardMaterial({color: 0xe6d18c})
-);
-beach.position.y = -1.65;
-scene.add(beach);
-
-// RANDOM TREES
-function tree(x, z, scale = 1) {
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(.16, .25, 2, 6),
-    new THREE.MeshStandardMaterial({color: 0x79502b})
-  );
-
-  trunk.position.set(x, 1, z);
-  trunk.scale.setScalar(scale);
-  trunk.castShadow = true;
-  scene.add(trunk);
-
-  const leaves = new THREE.Mesh(
-    new THREE.ConeGeometry(1.15, 2.8, 6),
-    new THREE.MeshStandardMaterial({
-      color: 0x176e37,
-      flatShading: true
-    })
-  );
-
-  leaves.position.set(x, 2.8 * scale, z);
-  leaves.scale.setScalar(scale);
-  leaves.castShadow = true;
-  scene.add(leaves);
-}
-
-[
-  [-12,-8],[-13,3],[-9,12],[-5,-12],
-  [5,-13],[12,-8],[14,5],[9,12],
-  [-15,-2],[3,13],[-7,5],[13,0]
-].forEach(p => tree(p[0],p[1],.8 + Math.random()*.4));
-
-// PLAYER
-const player = new THREE.Group();
-
-const body = new THREE.Mesh(
-  new THREE.CapsuleGeometry(.48, .9, 4, 8),
-  new THREE.MeshStandardMaterial({color: 0x2385ff})
-);
-body.position.y = .95;
-body.castShadow = true;
-player.add(body);
-
-const head = new THREE.Mesh(
-  new THREE.SphereGeometry(.38, 12, 10),
-  new THREE.MeshStandardMaterial({color: 0xffc48d})
-);
-head.position.y = 1.85;
-head.castShadow = true;
-player.add(head);
-
-// Eyes
-const eyeMaterial = new THREE.MeshBasicMaterial({color: 0x142238});
-
-for (const x of [-.13,.13]) {
-  const eye = new THREE.Mesh(
-    new THREE.SphereGeometry(.045, 8, 8),
-    eyeMaterial
-  );
-  eye.position.set(x,1.9,.32);
-  player.add(eye);
-}
-
-scene.add(player);
-player.position.set(0,1,0);
-
-// CRYSTALS
-const crystals = [];
-
-const crystalPositions = [
-  [-7, -5],
-  [7, -6],
-  [-10, 5],
-  [9, 7],
-  [0, 11],
-  [0, -12]
-];
-
-crystalPositions.forEach((p) => {
-  const crystal = new THREE.Mesh(
-    new THREE.OctahedronGeometry(.65),
-    new THREE.MeshStandardMaterial({
-      color: 0x00f5ff,
-      emissive: 0x00bde8,
-      emissiveIntensity: 1.5,
-      metalness: .5,
-      roughness: .15
-    })
-  );
-
-  crystal.position.set(p[0],1.5,p[1]);
-  crystal.castShadow = true;
-  scene.add(crystal);
-  crystals.push(crystal);
-});
-
-// PORTAL
-const portal = new THREE.Group();
-
-const ring = new THREE.Mesh(
-  new THREE.TorusGeometry(1.6,.16,12,48),
-  new THREE.MeshStandardMaterial({
-    color: 0xffca42,
-    emissive: 0xff8400,
-    emissiveIntensity: 2
-  })
-);
-ring.position.y = 2;
-portal.add(ring);
-
-const portalLight = new THREE.PointLight(0xffb52e, 4, 9);
-portalLight.position.y = 2;
-portal.add(portalLight);
-
-portal.position.set(0,0,-16);
-scene.add(portal);
-
-// PORTAL BASE
-const base = new THREE.Mesh(
-  new THREE.CylinderGeometry(2,.5,.3,12),
-  new THREE.MeshStandardMaterial({color: 0x9b742f})
-);
-base.position.set(0,.05,-16);
-scene.add(base);
-
-// INPUT
-const keys = {
-  up:false, down:false, left:false, right:false
-};
-
-const keyMap = {
-  ArrowUp:"up", w:"up", W:"up",
-  ArrowDown:"down", s:"down", S:"down",
-  ArrowLeft:"left", a:"left", A:"left",
-  ArrowRight:"right", d:"right", D:"right"
-};
-
-window.addEventListener("keydown", e => {
-  if(keyMap[e.key]) {
-    keys[keyMap[e.key]] = true;
-    e.preventDefault();
-  }
-  if(e.code === "Space") jump();
-});
-
-window.addEventListener("keyup", e => {
-  if(keyMap[e.key]) keys[keyMap[e.key]] = false;
-});
-
-function bindButton(id, direction) {
-  const button = document.getElementById(id);
-
-  button.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    keys[direction] = true;
-    button.setPointerCapture(e.pointerId);
-  });
-
-  const release = () => keys[direction] = false;
-
-  button.addEventListener("pointerup", release);
-  button.addEventListener("pointercancel", release);
-  button.addEventListener("lostpointercapture", release);
-}
-
-bindButton("up","up");
-bindButton("down","down");
-bindButton("left","left");
-bindButton("right","right");
-
-// JUMP
-let velocityY = 0;
-let grounded = true;
-
-function jump() {
-  if(grounded && !won) {
-    velocityY = 9;
-    grounded = false;
-  }
-}
-
-document.getElementById("jump").addEventListener(
-  "pointerdown", e => {
-    e.preventDefault();
-    jump();
-  }
-);
-
-// GAME STATE
-let collected = 0;
-let won = false;
-let gameOver = false;
-
-const score = document.getElementById("score");
-const message = document.getElementById("message");
-
-// RESTART
-function restart() {
-  collected = 0;
-  won = false;
-  gameOver = false;
-
-  player.position.set(0,1,0);
-  player.rotation.y = 0;
-  velocityY = 0;
-  grounded = true;
-
-  crystals.forEach(c => {
-    c.visible = true;
-  });
-
-  score.textContent = "💎 Crystals: 0 / 6";
-  message.textContent = "Find all 6 crystals!";
-  document.getElementById("restart").style.display = "none";
-}
-
-document.getElementById("restart").onclick = restart;
-
-// CAMERA
-camera.position.set(0,6,9);
-
-const cameraTarget = new THREE.Vector3();
-
-// CLOCK
-const clock = new THREE.Clock();
-
-// GAME LOOP
-function animate() {
-  requestAnimationFrame(animate);
-
-  const delta = Math.min(clock.getDelta(), .04);
-  const time = clock.elapsedTime;
-
-  // Water animation
-  water.position.y = -1 + Math.sin(time)*.04;
-
-  // Crystal animation
-  crystals.forEach((c,i) => {
-    if(c.visible) {
-      c.rotation.y += delta*1.7;
-      c.position.y = 1.5 + Math.sin(time*2+i)*.2;
-    }
-  });
-
-  // Portal animation
-  ring.rotation.z = Math.sin(time)*.15;
-  ring.rotation.y += delta*.5;
-  portal.scale.setScalar(1 + Math.sin(time*3)*.04);
-
-  if(!won && !gameOver) {
-
-    // MOVEMENT
-    const direction = new THREE.Vector3();
-
-    if(keys.up) direction.z -= 1;
-    if(keys.down) direction.z += 1;
-    if(keys.left) direction.x -= 1;
-    if(keys.right) direction.x += 1;
-
-    if(direction.lengthSq() > 0) {
-      direction.normalize();
-
-      const speed = 7;
-
-      player.position.x += direction.x * speed * delta;
-      player.position.z += direction.z * speed * delta;
-
-      player.rotation.y = Math.atan2(
-        direction.x,
-        direction.z
-      );
+  <div class="header">
+    <h1>Titan Speakerman — Vector Headbop</h1>
+    <p>Click or tap the stage for a bass drop • Toggle synth beat • Drag BPM or intensity</p>
+  </div>
+
+  <div class="stage-wrap" id="stage" title="Click for Bass Drop!">
+    <svg id="scene" viewBox="0 0 600 630" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff5a66" />
+          <stop offset="52%" stop-color="#e31222" />
+          <stop offset="100%" stop-color="#58030a" stop-opacity="0.95" />
+        </radialGradient>
+
+        <radialGradient id="coreHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ff2a3c" stop-opacity="0.65" />
+          <stop offset="60%" stop-color="#ff2a3c" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="#ff2a3c" stop-opacity="0" />
+        </radialGradient>
+
+        <linearGradient id="jacketGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#a83232" />
+          <stop offset="55%" stop-color="#7c2020" />
+          <stop offset="100%" stop-color="#481012" />
+        </linearGradient>
+
+        <linearGradient id="metalDark" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#383235" />
+          <stop offset="50%" stop-color="#201b1d" />
+          <stop offset="100%" stop-color="#110e0f" />
+        </linearGradient>
+
+        <linearGradient id="cliffGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#4b3532" stop-opacity="0.55" />
+          <stop offset="100%" stop-color="#1b1212" stop-opacity="0.85" />
+        </linearGradient>
+
+        <filter id="neonRed" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      
+      <g id="bg">
+        <path d="M90 630 L135 215 L230 140 L315 55 L420 120 L510 235 L545 630 Z" fill="url(#cliffGrad)" />
+        <path d="M165 630 L215 275 L310 185 L435 265 L475 630 Z" fill="#271919" opacity="0.45" />
+        <ellipse cx="300" cy="595" rx="220" ry="26" fill="#050304" opacity="0.7" />
+      </g>
+
+      
+      <g id="titan-root" transform="translate(300, 360)">
+        
+        <g id="backpack-speakers">
+          
+          <g transform="translate(-145, -90) rotate(-32)">
+            <rect x="-26" y="-82" width="52" height="164" rx="7" fill="url(#metalDark)" stroke="#4f4447" stroke-width="2" />
+            <circle cx="0" cy="-38" r="16" fill="#141011" stroke="#3b3235" stroke-width="2" />
+            <circle cx="0" cy="-38" r="11" fill="url(#redGlow)" class="speaker-cone" />
+            <circle cx="0" cy="24" r="18" fill="#141011" stroke="#3b3235" stroke-width="2" />
+            <circle cx="0" cy="24" r="13" fill="url(#redGlow)" class="speaker-cone" />
+          </g>
+          
+          <g transform="translate(145, -90) rotate(32)">
+            <rect x="-26" y="-82" width="52" height="164" rx="7" fill="url(#metalDark)" stroke="#4f4447" stroke-width="2" />
+            <circle cx="0" cy="-38" r="16" fill="#141011" stroke="#3b3235" stroke-width="2" />
+            <circle cx="0" cy="-38" r="11" fill="url(#redGlow)" class="speaker-cone" />
+            <circle cx="0" cy="24" r="18" fill="#141011" stroke="#3b3235" stroke-width="2" />
+            <circle cx="0" cy="24" r="13" fill="url(#redGlow)" class="speaker-cone" />
+          </g>
+        </g>
+
+        
+        <g id="left-arm" transform="translate(-128, -52)">
+          <path d="M -22 -14 L -68 135 L -24 148 L 20 8 Z" fill="url(#jacketGrad)" stroke="#3b0d10" stroke-width="2.5" />
+          
+          <g transform="translate(-54, 108) rotate(22)">
+            <rect x="-25" y="-68" width="50" height="132" rx="10" fill="url(#metalDark)" stroke="#584b4e" stroke-width="2" />
+            <path d="M -26 42 L -38 92 L -10 80 L 0 98 L 12 80 L 38 92 L 26 42 Z" fill="#1a1517" stroke="#473c3f" stroke-width="2" />
+            <ellipse cx="0" cy="76" rx="22" ry="15" fill="url(#redGlow)" filter="url(#neonRed)" class="cannon-glow" />
+          </g>
+          <circle cx="-38" cy="148" r="18" fill="#231c1e" stroke="#483d40" stroke-width="2" />
+        </g>
+
+        
+        <g id="right-arm" transform="translate(128, -52)">
+          <path d="M 22 -14 L 68 135 L 24 148 L -20 8 Z" fill="url(#jacketGrad)" stroke="#3b0d10" stroke-width="2.5" />
+          
+          <g transform="translate(54, 108) rotate(-22)">
+            <rect x="-25" y="-68" width="50" height="132" rx="10" fill="url(#metalDark)" stroke="#584b4e" stroke-width="2" />
+            <path d="M -26 42 L -38 92 L -10 80 L 0 98 L 12 80 L 38 92 L 26 42 Z" fill="#1a1517" stroke="#473c3f" stroke-width="2" />
+            <ellipse cx="0" cy="76" rx="22" ry="15" fill="url(#redGlow)" filter="url(#neonRed)" class="cannon-glow" />
+          </g>
+          <circle cx="38" cy="148" r="18" fill="#231c1e" stroke="#483d40" stroke-width="2" />
+        </g>
+
+        
+        <g id="torso">
+          
+          <path d="M -112 -82 Q 0 -116 112 -82 L 88 122 L -88 122 Z" fill="url(#jacketGrad)" stroke="#3b0d10" stroke-width="2.5" />
+          
+          <path d="M -46 42 L 46 42 L 54 145 L -54 145 Z" fill="#1e181a" stroke="#3c3336" stroke-width="2" />
+          <path d="M -78 135 L -102 270 L -36 270 L -22 145 Z" fill="#1c1618" />
+          <path d="M 78 135 L 102 270 L 36 270 L 22 145 Z" fill="#1c1618" />
+
+          
+          <g id="chest-core" transform="translate(0, -10)">
+            <circle cx="0" cy="0" r="68" fill="url(#coreHalo)" class="pulse-ring" />
+            <rect x="-66" y="-34" width="132" height="68" rx="9" fill="url(#metalDark)" stroke="#55494c" stroke-width="2" />
+            <rect x="-56" y="-22" width="24" height="44" rx="5" fill="#151112" />
+            <circle cx="-44" cy="0" r="9" fill="url(#redGlow)" class="speaker-cone" />
+            <rect x="32" y="-22" width="24" height="44" rx="5" fill="#151112" />
+            <circle cx="44" cy="0" r="9" fill="url(#redGlow)" class="speaker-cone" />
+            <circle cx="0" cy="0" r="32" fill="#161213" stroke="#6d5d61" stroke-width="3" />
+            <circle cx="0" cy="0" r="24" fill="url(#redGlow)" filter="url(#neonRed)" class="speaker-cone" />
+          </g>
+        </g>
+
+        
+        <g id="head-pivot" transform="translate(0, -96)">
+          
+          <rect x="-24" y="-12" width="48" height="28" rx="4" fill="#231c1e" />
+
+          
+          <g transform="translate(-86, -54) rotate(-25)">
+            <rect x="-28" y="-68" width="56" height="136" rx="8" fill="url(#metalDark)" stroke="#5e5053" stroke-width="2" />
+            <circle cx="0" cy="-26" r="18" fill="#141011" />
+            <circle cx="0" cy="-26" r="13" fill="url(#redGlow)" class="speaker-cone" />
+            <circle cx="0" cy="24" r="18" fill="#141011" />
+            <circle cx="0" cy="24" r="13" fill="url(#redGlow)" class="speaker-cone" />
+          </g>
+
+          
+          <g transform="translate(86, -54) rotate(25)">
+            <rect x="-28" y="-68" width="56" height="136" rx="8" fill="url(#metalDark)" stroke="#5e5053" stroke-width="2" />
+            <circle cx="0" cy="-26" r="18" fill="#141011" />
+            <circle cx="0" cy="-26" r="13" fill="url(#redGlow)" class="speaker-cone" />
+            <circle cx="0" cy="24" r="18" fill="#141011" />
+            <circle cx="0" cy="24" r="13" fill="url(#redGlow)" class="speaker-cone" />
+          </g>
+
+          
+          <path d="M -38 -116 L -20 -144 L -6 -116 Z" fill="#261f21" stroke="#4d4144" stroke-width="1.5" />
+          <path d="M 38 -116 L 20 -144 L 6 -116 Z" fill="#261f21" stroke="#4d4144" stroke-width="1.5" />
+
+          
+          <rect x="-46" y="-120" width="92" height="106" rx="9" fill="url(#metalDark)" stroke="#68595d" stroke-width="2.2" />
+          <rect x="-34" y="-104" width="68" height="72" rx="6" fill="#141012" stroke="#3c3336" stroke-width="1.5" />
+          <circle cx="0" cy="-68" r="24" fill="url(#redGlow)" filter="url(#neonRed)" class="speaker-cone" />
+
+          
+          <rect x="-64" y="-16" width="128" height="44" rx="7" fill="url(#metalDark)" stroke="#5c4e52" stroke-width="2" />
+          <circle cx="-34" cy="6" r="13" fill="#141011" />
+          <circle cx="-34" cy="6" r="9" fill="url(#redGlow)" class="speaker-cone" />
+          <circle cx="34" cy="6" r="13" fill="#141011" />
+          <circle cx="34" cy="6" r="9" fill="url(#redGlow)" class="speaker-cone" />
+          <circle cx="0" cy="6" r="5" fill="#ff4757" opacity="0.8" />
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <button id="toggleBop" class="active">Bop: ON</button>
+    <button id="toggleAudio">Synth Beat: OFF</button>
+    <button id="dropBtn">Bass Drop!</button>
+
+    <label class="slider-group">
+      BPM
+      <input id="bpmSlider" type="range" min="70" max="190" value="128" />
+      <strong id="bpmVal">128 BPM</strong>
+    </label>
+
+    <label class="slider-group">
+      Power
+      <input id="powerSlider" type="range" min="30" max="160" value="100" />
+      <strong id="powerVal">100%</strong>
+    </label>
+  </div>
+
+  <div class="hint">Tip: Spacebar toggles bop • Click/tap anywhere on Titan Speakerman for an extra shockwave</div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const titanRoot = document.getElementById('titan-root');
+    const headPivot = document.getElementById('head-pivot');
+    const leftArm = document.getElementById('left-arm');
+    const rightArm = document.getElementById('right-arm');
+    const pulseRing = document.querySelector('.pulse-ring');
+    const cones = document.querySelectorAll('.speaker-cone');
+    const cannons = document.querySelectorAll('.cannon-glow');
+
+    const toggleBopBtn = document.getElementById('toggleBop');
+    const toggleAudioBtn = document.getElementById('toggleAudio');
+    const dropBtn = document.getElementById('dropBtn');
+    const bpmSlider = document.getElementById('bpmSlider');
+    const powerSlider = document.getElementById('powerSlider');
+    const bpmVal = document.getElementById('bpmVal');
+    const powerVal = document.getElementById('powerVal');
+
+    let isBopping = true;
+    let bpm = Number(bpmSlider.value);
+    let power = Number(powerSlider.value) / 100;
+    let beatPhase = 0;
+    let dropBoost = 0;
+    let lastTime = performance.now();
+
+    // Web Audio API synth beat (unlocked on user gesture)
+    let audioCtx = null;
+    let audioEnabled = false;
+    let nextNoteTime = 0;
+    let stepIndex = 0;
+    let audioTimer = null;
+
+    function triggerKick(time, strength = 1) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145 * strength, time);
+      osc.frequency.exponentialRampToValueAtTime(36, time + 0.16);
+
+      gain.gain.setValueAtTime(0.45 * strength, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + 0.26);
     }
 
-    // Keep player on island
-    const distance = Math.sqrt(
-      player.position.x**2 + player.position.z**2
-    );
+    function triggerSnare(time) {
+      if (!audioCtx) return;
+      const bufferSize = audioCtx.sampleRate * 0.12;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
 
-    if(distance > 17) {
-      const factor = 17 / distance;
-      player.position.x *= factor;
-      player.position.z *= factor;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 1200;
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.18, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start(time);
     }
 
-    // JUMP PHYSICS
-    velocityY -= 22 * delta;
-    player.position.y += velocityY * delta;
+    function scheduleAudio() {
+      if (!audioEnabled || !audioCtx) return;
+      const secondsPerBeat = 60 / bpm;
+      const stepDuration = secondsPerBeat / 2; // 8th notes
 
-    if(player.position.y <= 1) {
-      player.position.y = 1;
-      velocityY = 0;
-      grounded = true;
+      while (nextNoteTime < audioCtx.currentTime + 0.12) {
+        const mod = stepIndex % 8;
+        if (mod === 0 || mod === 4 || mod === 6) triggerKick(nextNoteTime, mod === 0 ? 1.15 : 0.9);
+        if (mod === 2 || mod === 6) triggerSnare(nextNoteTime);
+        nextNoteTime += stepDuration;
+        stepIndex++;
+      }
     }
 
-    // CRYSTAL COLLECTION
-    crystals.forEach(c => {
-      if(!c.visible) return;
+    function setAudio(enabled) {
+      audioEnabled = enabled;
+      toggleAudioBtn.textContent = `Synth Beat: ${enabled ? 'ON' : 'OFF'}`;
+      toggleAudioBtn.classList.toggle('active', enabled);
 
-      const d = player.position.distanceTo(c.position);
-
-      if(d < 1.4) {
-        c.visible = false;
-        collected++;
-
-        score.textContent =
-          `💎 Crystals: ${collected} / 6`;
-
-        if(collected === 6) {
-          message.textContent =
-            "✨ All crystals collected! Find the golden portal!";
+      if (enabled) {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
         }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        nextNoteTime = audioCtx.currentTime + 0.04;
+        stepIndex = 0;
+        clearInterval(audioTimer);
+        audioTimer = setInterval(scheduleAudio, 25);
+      } else {
+        clearInterval(audioTimer);
+      }
+    }
+
+    function triggerBassDrop() {
+      dropBoost = 1;
+      if (audioCtx && audioCtx.state === 'running') {
+        triggerKick(audioCtx.currentTime, 1.45);
+      }
+    }
+
+    toggleBopBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isBopping = !isBopping;
+      toggleBopBtn.textContent = `Bop: ${isBopping ? 'ON' : 'OFF'}`;
+      toggleBopBtn.classList.toggle('active', isBopping);
+    });
+
+    toggleAudioBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setAudio(!audioEnabled);
+    });
+
+    dropBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerBassDrop();
+    });
+
+    stage.addEventListener('click', triggerBassDrop);
+
+    bpmSlider.addEventListener('input', () => {
+      bpm = Number(bpmSlider.value);
+      bpmVal.textContent = `${bpm} BPM`;
+    });
+
+    powerSlider.addEventListener('input', () => {
+      power = Number(powerSlider.value) / 100;
+      powerVal.textContent = `${powerSlider.value}%`;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleBopBtn.click();
       }
     });
 
-    // PORTAL WIN
-    const portalDistance = Math.hypot(
-      player.position.x,
-      player.position.z + 16
-    );
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
 
-    if(collected === 6 && portalDistance < 2.5) {
-      won = true;
-      message.textContent =
-        "🏆 YOU WIN! MYSTIC ISLAND COMPLETED!";
-      document.getElementById("restart").style.display = "block";
-    }
-  }
+      dropBoost = Math.max(0, dropBoost - dt * 2.1);
 
-  // THIRD PERSON CAMERA
-  const behind = new THREE.Vector3(
-    Math.sin(player.rotation.y)*7,
-    4.5,
-    Math.cos(player.rotation.y)*7
-  );
+      if (isBopping) {
+        beatPhase += (bpm / 60) * dt;
+      }
 
-  cameraTarget.copy(player.position);
+      const frac = beatPhase % 1;
+      // Sharp down-bop curve on each beat
+      const hit = Math.pow(Math.max(0, Math.cos(frac * Math.PI)), 2.2);
+      const amp = power * (1 + dropBoost * 0.85);
 
-  const desiredCamera = player.position.clone()
-    .add(behind)
-    .add(new THREE.Vector3(0,2,0));
+      const bodyY = 360 + hit * 18 * amp;
+      const bodyScaleY = 1 - hit * 0.045 * amp;
+      const bodyScaleX = 1 + hit * 0.03 * amp;
 
-  camera.position.lerp(desiredCamera, 1-Math.exp(-5*delta));
+      const headPitch = hit * 24 * amp;
+      const headY = -96 + hit * 16 * amp;
+      const headSway = Math.sin(beatPhase * Math.PI) * 4.5 * amp;
 
-  camera.lookAt(
-    cameraTarget.x,
-    cameraTarget.y + 1.2,
-    cameraTarget.z
-  );
+      const armSwing = hit * 11 * amp;
 
-  renderer.render(scene,camera);
-}
+      titanRoot.setAttribute(
+        'transform',
+        `translate(300, ${bodyY.toFixed(2)}) scale(${bodyScaleX.toFixed(3)}, ${bodyScaleY.toFixed(3)})`
+      );
 
-animate();
+      headPivot.setAttribute(
+        'transform',
+        `translate(${headSway.toFixed(2)}, ${headY.toFixed(2)}) rotate(${headPitch.toFixed(2)})`
+      );
 
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth/window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth,window.innerHeight);
-});
+      leftArm.setAttribute(
+        'transform',
+        `translate(-128, -52) rotate(${(armSwing * 0.65).toFixed(2)})`
+      );
+      rightArm.setAttribute(
+        'transform',
+        `translate(128, -52) rotate(${(-armSwing * 0.65).toFixed(2)})`
+      );
 
-document.getElementById("loading").style.display = "none";
+      const coneScale = 1 + hit * 0.24 * amp;
+      cones.forEach((el) => {
+        el.style.transformBox = 'fill-box';
+        el.style.transformOrigin = 'center';
+        el.style.transform = `scale(${coneScale.toFixed(3)})`;
+      });
 
-</script>
-</body>
-</html>
+      const cannonScale = 1 + hit * 0.28 * amp;
+      cannons.forEach((el) => {
+        el.style.transformBox = 'fill-box';
+     
