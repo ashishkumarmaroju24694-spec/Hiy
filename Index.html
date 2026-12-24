@@ -1,0 +1,587 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mystic Island 3D</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #061b30;
+  color: white;
+  touch-action: none;
+}
+
+canvas {
+  display: block;
+}
+
+#hud {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  z-index: 5;
+  background: rgba(0,20,35,.75);
+  border: 1px solid #31d9ff;
+  border-radius: 12px;
+  padding: 12px 18px;
+}
+
+#hud h2 {
+  color: #52eaff;
+  font-size: 19px;
+}
+
+#score {
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+#message {
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  width: 85%;
+  text-align: center;
+  font-size: 24px;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: 0 0 15px cyan;
+  pointer-events: none;
+}
+
+#controls {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  display: grid;
+  grid-template-columns: 55px 55px 55px;
+  grid-template-rows: 55px 55px 55px;
+  gap: 5px;
+  z-index: 10;
+}
+
+.control {
+  background: rgba(0,40,65,.75);
+  border: 2px solid #39dfff;
+  border-radius: 14px;
+  color: white;
+  font-size: 25px;
+  font-weight: bold;
+  touch-action: none;
+}
+
+.control:active {
+  background: #00aaca;
+}
+
+#up { grid-column: 2; grid-row: 1; }
+#left { grid-column: 1; grid-row: 2; }
+#down { grid-column: 2; grid-row: 2; }
+#right { grid-column: 3; grid-row: 2; }
+
+#jump {
+  position: absolute;
+  bottom: 35px;
+  right: 25px;
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  background: rgba(0,170,220,.8);
+  border: 3px solid #a4f5ff;
+  color: white;
+  font-size: 17px;
+  font-weight: bold;
+  z-index: 10;
+}
+
+#restart {
+  display: none;
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 15px 30px;
+  background: #00b9e8;
+  border: none;
+  border-radius: 12px;
+  color: white;
+  font-size: 18px;
+  z-index: 20;
+}
+
+#loading {
+  position: absolute;
+  inset: 0;
+  background: #061b30;
+  display: grid;
+  place-items: center;
+  z-index: 30;
+  font-size: 22px;
+  color: #50eaff;
+}
+</style>
+</head>
+
+<body>
+
+<div id="loading">Loading Mystic Island...</div>
+
+<div id="hud">
+  <h2>🌴 MYSTIC ISLAND</h2>
+  <div id="score">💎 Crystals: 0 / 6</div>
+</div>
+
+<div id="message">Find all 6 crystals!</div>
+
+<div id="controls">
+  <button class="control" id="up">▲</button>
+  <button class="control" id="left">◀</button>
+  <button class="control" id="down">▼</button>
+  <button class="control" id="right">▶</button>
+</div>
+
+<button id="jump">JUMP</button>
+<button id="restart">PLAY AGAIN</button>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// SCENE
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x70c9ed);
+scene.fog = new THREE.Fog(0x70c9ed, 35, 100);
+
+const camera = new THREE.PerspectiveCamera(
+  65, window.innerWidth / window.innerHeight, .1, 200
+);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+// LIGHTING
+scene.add(new THREE.HemisphereLight(0xbceeff, 0x52632b, 2));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(15, 25, 10);
+sun.castShadow = true;
+scene.add(sun);
+
+// WATER
+const water = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({
+    color: 0x087da9,
+    roughness: .3,
+    metalness: .25
+  })
+);
+water.rotation.x = -Math.PI / 2;
+water.position.y = -1;
+scene.add(water);
+
+// ISLAND
+const island = new THREE.Mesh(
+  new THREE.CylinderGeometry(19, 16, 3, 9, 1),
+  new THREE.MeshStandardMaterial({
+    color: 0x65a943,
+    flatShading: true
+  })
+);
+island.position.y = -.2;
+island.receiveShadow = true;
+island.castShadow = true;
+scene.add(island);
+
+// BEACH
+const beach = new THREE.Mesh(
+  new THREE.CylinderGeometry(19.2, 16.2, .6, 9),
+  new THREE.MeshStandardMaterial({color: 0xe6d18c})
+);
+beach.position.y = -1.65;
+scene.add(beach);
+
+// RANDOM TREES
+function tree(x, z, scale = 1) {
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(.16, .25, 2, 6),
+    new THREE.MeshStandardMaterial({color: 0x79502b})
+  );
+
+  trunk.position.set(x, 1, z);
+  trunk.scale.setScalar(scale);
+  trunk.castShadow = true;
+  scene.add(trunk);
+
+  const leaves = new THREE.Mesh(
+    new THREE.ConeGeometry(1.15, 2.8, 6),
+    new THREE.MeshStandardMaterial({
+      color: 0x176e37,
+      flatShading: true
+    })
+  );
+
+  leaves.position.set(x, 2.8 * scale, z);
+  leaves.scale.setScalar(scale);
+  leaves.castShadow = true;
+  scene.add(leaves);
+}
+
+[
+  [-12,-8],[-13,3],[-9,12],[-5,-12],
+  [5,-13],[12,-8],[14,5],[9,12],
+  [-15,-2],[3,13],[-7,5],[13,0]
+].forEach(p => tree(p[0],p[1],.8 + Math.random()*.4));
+
+// PLAYER
+const player = new THREE.Group();
+
+const body = new THREE.Mesh(
+  new THREE.CapsuleGeometry(.48, .9, 4, 8),
+  new THREE.MeshStandardMaterial({color: 0x2385ff})
+);
+body.position.y = .95;
+body.castShadow = true;
+player.add(body);
+
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(.38, 12, 10),
+  new THREE.MeshStandardMaterial({color: 0xffc48d})
+);
+head.position.y = 1.85;
+head.castShadow = true;
+player.add(head);
+
+// Eyes
+const eyeMaterial = new THREE.MeshBasicMaterial({color: 0x142238});
+
+for (const x of [-.13,.13]) {
+  const eye = new THREE.Mesh(
+    new THREE.SphereGeometry(.045, 8, 8),
+    eyeMaterial
+  );
+  eye.position.set(x,1.9,.32);
+  player.add(eye);
+}
+
+scene.add(player);
+player.position.set(0,1,0);
+
+// CRYSTALS
+const crystals = [];
+
+const crystalPositions = [
+  [-7, -5],
+  [7, -6],
+  [-10, 5],
+  [9, 7],
+  [0, 11],
+  [0, -12]
+];
+
+crystalPositions.forEach((p) => {
+  const crystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(.65),
+    new THREE.MeshStandardMaterial({
+      color: 0x00f5ff,
+      emissive: 0x00bde8,
+      emissiveIntensity: 1.5,
+      metalness: .5,
+      roughness: .15
+    })
+  );
+
+  crystal.position.set(p[0],1.5,p[1]);
+  crystal.castShadow = true;
+  scene.add(crystal);
+  crystals.push(crystal);
+});
+
+// PORTAL
+const portal = new THREE.Group();
+
+const ring = new THREE.Mesh(
+  new THREE.TorusGeometry(1.6,.16,12,48),
+  new THREE.MeshStandardMaterial({
+    color: 0xffca42,
+    emissive: 0xff8400,
+    emissiveIntensity: 2
+  })
+);
+ring.position.y = 2;
+portal.add(ring);
+
+const portalLight = new THREE.PointLight(0xffb52e, 4, 9);
+portalLight.position.y = 2;
+portal.add(portalLight);
+
+portal.position.set(0,0,-16);
+scene.add(portal);
+
+// PORTAL BASE
+const base = new THREE.Mesh(
+  new THREE.CylinderGeometry(2,.5,.3,12),
+  new THREE.MeshStandardMaterial({color: 0x9b742f})
+);
+base.position.set(0,.05,-16);
+scene.add(base);
+
+// INPUT
+const keys = {
+  up:false, down:false, left:false, right:false
+};
+
+const keyMap = {
+  ArrowUp:"up", w:"up", W:"up",
+  ArrowDown:"down", s:"down", S:"down",
+  ArrowLeft:"left", a:"left", A:"left",
+  ArrowRight:"right", d:"right", D:"right"
+};
+
+window.addEventListener("keydown", e => {
+  if(keyMap[e.key]) {
+    keys[keyMap[e.key]] = true;
+    e.preventDefault();
+  }
+  if(e.code === "Space") jump();
+});
+
+window.addEventListener("keyup", e => {
+  if(keyMap[e.key]) keys[keyMap[e.key]] = false;
+});
+
+function bindButton(id, direction) {
+  const button = document.getElementById(id);
+
+  button.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    keys[direction] = true;
+    button.setPointerCapture(e.pointerId);
+  });
+
+  const release = () => keys[direction] = false;
+
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("lostpointercapture", release);
+}
+
+bindButton("up","up");
+bindButton("down","down");
+bindButton("left","left");
+bindButton("right","right");
+
+// JUMP
+let velocityY = 0;
+let grounded = true;
+
+function jump() {
+  if(grounded && !won) {
+    velocityY = 9;
+    grounded = false;
+  }
+}
+
+document.getElementById("jump").addEventListener(
+  "pointerdown", e => {
+    e.preventDefault();
+    jump();
+  }
+);
+
+// GAME STATE
+let collected = 0;
+let won = false;
+let gameOver = false;
+
+const score = document.getElementById("score");
+const message = document.getElementById("message");
+
+// RESTART
+function restart() {
+  collected = 0;
+  won = false;
+  gameOver = false;
+
+  player.position.set(0,1,0);
+  player.rotation.y = 0;
+  velocityY = 0;
+  grounded = true;
+
+  crystals.forEach(c => {
+    c.visible = true;
+  });
+
+  score.textContent = "💎 Crystals: 0 / 6";
+  message.textContent = "Find all 6 crystals!";
+  document.getElementById("restart").style.display = "none";
+}
+
+document.getElementById("restart").onclick = restart;
+
+// CAMERA
+camera.position.set(0,6,9);
+
+const cameraTarget = new THREE.Vector3();
+
+// CLOCK
+const clock = new THREE.Clock();
+
+// GAME LOOP
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), .04);
+  const time = clock.elapsedTime;
+
+  // Water animation
+  water.position.y = -1 + Math.sin(time)*.04;
+
+  // Crystal animation
+  crystals.forEach((c,i) => {
+    if(c.visible) {
+      c.rotation.y += delta*1.7;
+      c.position.y = 1.5 + Math.sin(time*2+i)*.2;
+    }
+  });
+
+  // Portal animation
+  ring.rotation.z = Math.sin(time)*.15;
+  ring.rotation.y += delta*.5;
+  portal.scale.setScalar(1 + Math.sin(time*3)*.04);
+
+  if(!won && !gameOver) {
+
+    // MOVEMENT
+    const direction = new THREE.Vector3();
+
+    if(keys.up) direction.z -= 1;
+    if(keys.down) direction.z += 1;
+    if(keys.left) direction.x -= 1;
+    if(keys.right) direction.x += 1;
+
+    if(direction.lengthSq() > 0) {
+      direction.normalize();
+
+      const speed = 7;
+
+      player.position.x += direction.x * speed * delta;
+      player.position.z += direction.z * speed * delta;
+
+      player.rotation.y = Math.atan2(
+        direction.x,
+        direction.z
+      );
+    }
+
+    // Keep player on island
+    const distance = Math.sqrt(
+      player.position.x**2 + player.position.z**2
+    );
+
+    if(distance > 17) {
+      const factor = 17 / distance;
+      player.position.x *= factor;
+      player.position.z *= factor;
+    }
+
+    // JUMP PHYSICS
+    velocityY -= 22 * delta;
+    player.position.y += velocityY * delta;
+
+    if(player.position.y <= 1) {
+      player.position.y = 1;
+      velocityY = 0;
+      grounded = true;
+    }
+
+    // CRYSTAL COLLECTION
+    crystals.forEach(c => {
+      if(!c.visible) return;
+
+      const d = player.position.distanceTo(c.position);
+
+      if(d < 1.4) {
+        c.visible = false;
+        collected++;
+
+        score.textContent =
+          `💎 Crystals: ${collected} / 6`;
+
+        if(collected === 6) {
+          message.textContent =
+            "✨ All crystals collected! Find the golden portal!";
+        }
+      }
+    });
+
+    // PORTAL WIN
+    const portalDistance = Math.hypot(
+      player.position.x,
+      player.position.z + 16
+    );
+
+    if(collected === 6 && portalDistance < 2.5) {
+      won = true;
+      message.textContent =
+        "🏆 YOU WIN! MYSTIC ISLAND COMPLETED!";
+      document.getElementById("restart").style.display = "block";
+    }
+  }
+
+  // THIRD PERSON CAMERA
+  const behind = new THREE.Vector3(
+    Math.sin(player.rotation.y)*7,
+    4.5,
+    Math.cos(player.rotation.y)*7
+  );
+
+  cameraTarget.copy(player.position);
+
+  const desiredCamera = player.position.clone()
+    .add(behind)
+    .add(new THREE.Vector3(0,2,0));
+
+  camera.position.lerp(desiredCamera, 1-Math.exp(-5*delta));
+
+  camera.lookAt(
+    cameraTarget.x,
+    cameraTarget.y + 1.2,
+    cameraTarget.z
+  );
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+document.getElementById("loading").style.display = "none";
+
+</script>
+</body>
+</html>
